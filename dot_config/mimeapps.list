@@ -157,6 +157,7 @@ application/x-colpkg=anki.desktop
 application/x-apkg=anki.desktop
 application/x-ankiaddon=anki.desktop
 x-scheme-handler/nxm=amethystmodmanager-nxm.desktop
+x-scheme-handler/tpcitcgapp=pokemon-tcg-live-url.desktop
 
 [Added Associations]
 x-scheme-handler/http=userapp-Waterfox-6AB4U3.desktop;userapp-Waterfox-S1JOR3.desktop;
