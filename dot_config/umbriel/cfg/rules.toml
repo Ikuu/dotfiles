@@ -103,13 +103,16 @@ match.app_id   = "^steam_app_"
 default_output = "sunshine"
 
 # ── Drop-down terminal (Mod+`) ──────────────────────────────────────────────
-# A Ghostty with its own app ID so normal terminals aren't caught.
-# scripts/scratchpad-autohide.py re-sizes and centres it per monitor; keep its
-# WIDTH/HEIGHT in sync with default_floating_size.
+# A Ghostty with its own app ID so normal terminals aren't caught. It hides
+# when the last terminal closes, and keeps its share of the screen and its
+# centring when it moves to the other monitor.
 
 [[scratchpad]]
-name             = "terminal"
-spawn_when_empty = "ghostty --class=com.mitchellh.ghostty.quake --background-opacity=0.5"
+name              = "terminal"
+spawn_when_empty  = "ghostty --class=com.mitchellh.ghostty.quake --background-opacity=0.5"
+hide_when_empty   = true  # Hide when the last terminal closes (e.g. `exit`)
+proportional_size = true  # Keep its size as a share of the screen on either monitor
+modal             = false # Stays up when clicking windows behind it; close with Mod+`
 
 [[window_rule]]
 match.app_id          = "^com\\.mitchellh\\.ghostty\\.quake$"
