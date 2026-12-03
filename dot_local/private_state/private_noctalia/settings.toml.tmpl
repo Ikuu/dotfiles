@@ -19,6 +19,11 @@ end = [
 ]
 layer = "auto"
 margin_ends = "20%"
+radius = 0
+radius_bottom_left = 0
+radius_bottom_right = 0
+radius_top_left = 0
+radius_top_right = 0
 {{- if hasKey . "weather_location" }}
 
 [location]
@@ -138,6 +143,7 @@ notify_on_peer_change = false
 enabled = [ "noctalia/umbriel-companion", "local/file-search", "davemhammer/tailscale" ]
 
 [shell]
+corner_radius_scale = 0
 umbriel_audio_provider_enabled = true
 umbriel_overview_close_on_launch_enabled = true
 umbriel_overview_type_to_launch_enabled = true
