@@ -1,8 +1,17 @@
 # Noctalia Greeter declarative config, installed by run_onchange_after_greetd.sh.
-# Wins over sync.toml (Sync from Noctalia: wallpaper, palette, monitors).
+# Wins over sync.toml (Sync from Noctalia: wallpaper, palette, monitors) key by
+# key, so the wallpaper paths still come from Sync.
 # Reference: https://github.com/noctalia-dev/noctalia-greeter/blob/main/docs/user/configuration.md
 
+# Darken the synced wallpaper (towards the palette's surface colour) so the
+# clock, drawn straight on it in light text colours, stays readable over bright
+# skies. 0.0-1.0. Sync writes a wallpaper per monitor, and those entries don't
+# inherit from [appearance.wallpaper], so the tint is set on each one too.
 [appearance.wallpaper]
-# Darken the synced wallpaper so the clock (drawn straight on it, in the
-# palette's light text colours) stays readable over bright skies. 0.0-1.0.
+tint = 0.4
+
+[appearance.wallpapers.DP-1]
+tint = 0.4
+
+[appearance.wallpapers.DP-2]
 tint = 0.4
