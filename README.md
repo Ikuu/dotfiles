@@ -41,6 +41,7 @@ the first clone and install.
 | `.config/fish`, `starship.toml`, `fzf` | Shell |
 | `.config/nvim`, `yazi`, `satty`, `fastfetch`, `fontconfig` | Other tools |
 | `.local/bin` | Scripts, e.g. `dot-screenshot` |
+| `system/` | Files for `/etc` (udev, WirePlumber, greetd), installed with sudo by the `.chezmoiscripts/run_onchange_after_*` scripts |
 
 ## Umbriel
 
@@ -128,6 +129,24 @@ file picker through `xdg-desktop-portal-umbriel`.
   wallpaper colours, and is ignored by chezmoi.
 - Check edits with `luciole config validate ~/.config/luciole/config.toml`.
   Options: [configuration reference](https://github.com/noctalia-dev/luciole/blob/main/docs/user/configuration.md).
+
+## Login screen
+
+[greetd](https://sr.ht/~kennylevinsen/greetd/) runs
+[Noctalia Greeter](https://github.com/noctalia-dev/noctalia-greeter)
+(`noctalia-greeter` from the CachyOS repo), which lists the sessions in
+`/usr/share/wayland-sessions` (Umbriel, Plasma).
+
+- `system/etc/greetd/config.toml` is installed to `/etc/greetd/` by
+  `run_onchange_after_greetd.sh`, which also runs
+  `noctalia-greeter-apply-appearance --setup-system` to create the greeter's
+  state in `/var/lib/noctalia-greeter`. A new greeter takes effect after a
+  reboot: restarting greetd ends the running session.
+- Wallpaper and colours come from Noctalia: Settings → Security → Noctalia
+  Greeter → Sync Now / Auto-Sync Greeter (or `noctalia msg greeter-sync`).
+- If the greeter won't start, switch to a TTY (`Ctrl+Alt+F2`), swap the
+  `command` in `/etc/greetd/config.toml` back to the commented tuigreet line,
+  and `sudo systemctl restart greetd`.
 
 ## Streaming
 

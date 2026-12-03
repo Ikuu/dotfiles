@@ -1,0 +1,18 @@
+#!/bin/bash
+# Install the greetd config from system/etc/greetd into /etc (needs sudo) and
+# set up Noctalia Greeter's state. Takes effect after a reboot (restarting
+# greetd ends the running session).
+# chezmoi re-runs this when the file changes:
+# config.toml {{ include "system/etc/greetd/config.toml" | sha256sum }}
+set -euo pipefail
+src="{{ .chezmoi.sourceDir }}/system/etc/greetd/config.toml"
+dest=/etc/greetd/config.toml
+if ! cmp -s "$src" "$dest"; then
+    [ -f "$dest" ] && sudo cp -a "$dest" "$dest.bak"
+    sudo install -D -m 644 "$src" "$dest"
+    echo "installed $dest (reboot to switch greeter; old config in $dest.bak)"
+fi
+if command -v noctalia-greeter-apply-appearance >/dev/null; then
+    # Creates/migrates /var/lib/noctalia-greeter/{greeter,sync}.toml
+    sudo noctalia-greeter-apply-appearance --setup-system
+fi

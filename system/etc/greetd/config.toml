@@ -1,0 +1,13 @@
+[terminal]
+# Same virtual terminal the graphical login uses now
+vt = 1
+
+[default_session]
+# Noctalia Greeter: graphical login screen in Noctalia's style. Lists the
+# sessions in /usr/share/wayland-sessions (Umbriel and Plasma for now).
+# greetd must run the session wrapper, not the noctalia-greeter binary.
+command = "/usr/bin/noctalia-greeter-session"
+user = "greeter"
+
+# Previous text greeter, as a fallback if the graphical one won't start:
+# command = "tuigreet --time --remember --remember-session --asterisks --sessions /usr/share/wayland-sessions --cmd start-umbriel"
