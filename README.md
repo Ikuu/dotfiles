@@ -21,10 +21,11 @@ git clone https://aur.archlinux.org/luciole-git.git ~/.cache/aur/luciole-git
 cd ~/.cache/aur/luciole-git && makepkg -si --rmdeps
 ```
 
-Update it with `luciole-update` (a fish function): it skips the build if
-upstream has no new commits, shows what changed, and cleans up afterwards.
-`luciole-update --force` rebuilds anyway. On a new machine it also does
-the first clone and install.
+Update it with `luciole-update` (a fish function). It lists the commits
+since the installed version, grouped into New / Fixes / Performance, asks
+before building, and cleans up afterwards. On a new machine it also does the
+first clone and install. Options: `--check` (only list), `--all` (include
+docs/i18n/CI commits), `--yes` (don't ask), `--force` (rebuild anyway).
 
 ## What's here
 
