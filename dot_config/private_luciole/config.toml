@@ -27,7 +27,7 @@ always_show_status_bar = true
 sidebar_width = 240
 show_network = false
 show_preview = true
-preview_width = 400
+preview_width = 600
 
 # Behaviour
 typing_mode = "typeahead"
