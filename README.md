@@ -21,7 +21,10 @@ git clone https://aur.archlinux.org/luciole-git.git ~/.cache/aur/luciole-git
 cd ~/.cache/aur/luciole-git && makepkg -si --rmdeps
 ```
 
-Update it with `git pull` and the same `makepkg` in that folder.
+Update it with `luciole-update` (a fish function): it skips the build if
+upstream has no new commits, shows what changed, and cleans up afterwards.
+`luciole-update --force` rebuilds anyway. On a new machine it also does
+the first clone and install.
 
 ## What's here
 
