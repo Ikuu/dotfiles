@@ -1,0 +1,43 @@
+# Luciole base config. Luciole never writes this file.
+# settings.toml (written by the Settings window, Ctrl+,) overrides it.
+# Reference: https://github.com/noctalia-dev/luciole/blob/main/docs/user/configuration.md
+# Check with: luciole config validate ~/.config/luciole/config.toml
+schema_version = 1
+
+[browser]
+# View
+view_mode = "grid"
+grid_icon_size = 96
+remember_folder_views = true
+show_hidden = true
+
+# Sorting (name A-Z, grouped by type)
+sort_by = "name"
+group_by = "type"
+
+# Look
+background_opacity = 0.75
+corner_radius_scale = 0.0
+reduce_animations = true
+show_close_buttons = false
+always_show_tab_bar = false
+always_show_status_bar = true
+
+# Sidebar and preview
+sidebar_width = 240
+show_network = false
+show_preview = true
+preview_width = 400
+
+# Behaviour
+typing_mode = "typeahead"
+switch_to_new_tab = false
+
+# List columns
+name_column_width = 1307
+modified_column_width = 257
+
+# File picker
+chooser_view_mode = "grid"
+chooser_sort_by = "modified"
+chooser_sort_descending = true
