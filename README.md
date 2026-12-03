@@ -192,7 +192,7 @@ noctalia msg config-set bar.default.margin_ends 650
 ```
 
 Changed from defaults: square corners (`shell.corner_radius_scale = 0`, bar
-`radius` 0, matching Umbriel and Luciole), lock screen transition off, bar
+`radius` 0, lock screen login box radii 0, matching Umbriel and Luciole), lock screen transition off, bar
 shortened and 90% opaque with the media widget and active window title in the centre and the clock
 on the right, network name hidden, notifications follow the focused monitor,
 `umbriel-companion` plugin enabled. Colour templates: gtk3, gtk4, ghostty,
