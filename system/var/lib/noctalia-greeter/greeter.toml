@@ -8,10 +8,16 @@
 # skies. 0.0-1.0. Sync writes a wallpaper per monitor, and those entries don't
 # inherit from [appearance.wallpaper], so the tint is set on each one too.
 [appearance.wallpaper]
-tint = 0.4
+tint = 0.55
 
 [appearance.wallpapers.DP-1]
-tint = 0.4
+tint = 0.55
 
 [appearance.wallpapers.DP-2]
-tint = 0.4
+tint = 0.55
+
+# The date uses the palette's grey on_surface_variant; it can't be recoloured
+# without pinning a full palette here (which would stop palette Sync), so make
+# it bigger instead. Defaults: time 48, date 14.
+[clock]
+date_font_size = 20

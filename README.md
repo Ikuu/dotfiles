@@ -146,7 +146,7 @@ file picker through `xdg-desktop-portal-umbriel`.
 - Wallpaper and colours come from Noctalia: Settings → Security → Noctalia
   Greeter → Sync Now / Auto-Sync Greeter (or `noctalia msg greeter-sync`).
 - `system/var/lib/noctalia-greeter/greeter.toml` (installed by the same
-  script) overrides Sync key by key: the wallpaper is tinted darker (`tint = 0.4`, set
+  script) overrides Sync key by key: the wallpaper is tinted darker (`tint = 0.55`, set
   per monitor too, as Sync writes per-monitor wallpapers) so the
   clock stays readable over bright wallpapers. Log out to see changes.
 - If the greeter won't start, switch to a TTY (`Ctrl+Alt+F2`), swap the
