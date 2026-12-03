@@ -29,6 +29,9 @@ show_network = false
 show_preview = true
 preview_width = 600
 
+# Thumbnails: "all" includes network shares (/media/smb); the default "local" skips them
+thumbnail_policy = "all"
+
 # Behaviour
 typing_mode = "typeahead"
 switch_to_new_tab = false
