@@ -9,7 +9,8 @@ import re
 import subprocess
 
 GAP = 8                  # layout.gap
-SLOT_EXTRA = GAP + 2 * 2  # layout.gap + 2 * appearance.border_width
+BORDER = 3               # appearance.border_width
+SLOT_EXTRA = GAP + 2 * BORDER  # layout.gap + 2 * appearance.border_width
 
 def msg(*action):
     # e.g. msg("window-focus", wid): action name, then its word arguments

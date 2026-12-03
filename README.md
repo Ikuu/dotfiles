@@ -58,7 +58,7 @@ docs/i18n/CI commits), `--yes` (don't ask), `--force` (rebuild anyway).
 | `display.toml` | DP-1 (3440x1440@165, HDR auto) and DP-2 (2560x1440@165) |
 | `input.toml` | Flat mouse accel, focus follows mouse, top-left hot corner |
 | `layout.toml` | Scrolling layout, width presets, 50% default column width, workspace back-and-forth |
-| `appearance.toml` | Square corners, blur radius, focused border gradient, scratchpad dim off |
+| `appearance.toml` | Square corners, 3px borders, blur radius, focused border gradient with glow, scratchpad dim off |
 | `keybinds.toml` | All keybinds (defining the table replaces Umbriel's defaults) |
 | `rules.toml` | Window/layer rules, drop-down terminal, startup layout, streaming |
 
@@ -108,8 +108,8 @@ Navigation binds use `allow_when_inhibited`, so they keep working when an app
 ### Scripts
 
 - `scripts/column-fill.py` (`Mod+Ctrl+F`): Umbriel has no "expand to available
-  width", so this computes it. Assumes `gap = 8` and `border_width = 2`;
-  update `GAP`/`SLOT_EXTRA` if those change.
+  width", so this computes it. Assumes `gap = 8` and `border_width = 3`;
+  update `GAP`/`BORDER` if those change.
 - `scripts/fullscreen-own-workspace.py` (autostart): a window that goes
   fullscreen within 60s of opening moves to the empty workspace at the end of
   its monitor (window rules can't match fullscreen).
@@ -117,9 +117,12 @@ Navigation binds use `allow_when_inhibited`, so they keep working when an app
   workspace 2 is Discord left, Obsidian right. Startup rules only match in
   the first 60s. Runs `~/Applications/Obsidian.AppImage` (installed with the
   CachyOS package installer); keep that file name.
-- `effects/gradient/`: border effect for the focused window, a diagonal
-  gradient from Noctalia's `accent_primary` (bottom left) to
-  `accent_secondary` (top right), so it follows the wallpaper colours.
+- `effects/gradient/`: border effect for the focused window, a 45° gradient
+  from Noctalia's `accent_primary` (bottom left) to `accent_secondary` (top
+  right), so it follows the wallpaper colours. Blended in Oklab, with the two
+  accents pushed slightly apart (`SPREAD` in the shader) as they're often
+  close. `gradient-glow` (the one in use) adds a soft border light;
+  `gradient` is the same without it.
 - Screenshots (`Ctrl+Shift+1/2/3`) are Noctalia's built-in tool, piped into
   Satty (`[shell.screenshot]` in Noctalia's settings).
 

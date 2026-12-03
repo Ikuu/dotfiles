@@ -6,3 +6,15 @@ kind     = "border"
 shader   = "shader.glsl"
 palette  = true   # umbriel_palette_at: accent_primary, accent_secondary, ...
 animated = false  # Static, no per-frame redraws
+
+# Same gradient with a soft glow spilling from the ring (border light).
+[effects.preset.gradient-glow]
+kind     = "border"
+shader   = "shader.glsl"
+palette  = true
+animated = false
+
+[effects.preset.gradient-glow.light]
+spread    = 28    # How far the glow spills, logical px
+intensity = 0.6
+threshold = 0.2   # The accents are mid-bright; the default 0.5 would barely emit

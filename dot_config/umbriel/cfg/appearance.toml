@@ -4,13 +4,14 @@
 
 [appearance]
 corner_radius = 0  # Square window corners (default 10); tab bars follow it
+border_width  = 3  # Default 2; scripts/column-fill.py assumes this value
 
 [appearance.blur]
 radius = 3
 
-# Focused window border: Noctalia accent gradient (effects/gradient/).
+# Focused window border: Noctalia accent gradient with a soft glow (effects/gradient/).
 [effects]
-border = "gradient"
+border = "gradient-glow"
 
 # ── Animation ───────────────────────────────────────────────────────────────
 # Built-in defaults everywhere except below.
