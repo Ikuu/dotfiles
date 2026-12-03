@@ -12,7 +12,9 @@ chezmoi init --apply ikuu/dotfiles
 
 Expects these to be installed: `umbriel`, `noctalia`, `ghostty`, `fish`,
 `waterfox`, `luciole`, `kate`, `btop`, `mpv`, `yt-dlp`, `grim`, `slurp`,
-`satty`, `jq`, `wl-clipboard`, `python`, `sunshine`.
+`satty`, `jq`, `wl-clipboard`, `python`, `sunshine`, `noctalia-greeter`,
+`greetd`, and for the shell and scripts `starship`, `fzf`, `zoxide`, `fd`,
+`tesseract`, `ddcutil`.
 
 Luciole isn't in the CachyOS repos; build `luciole-git` from the AUR:
 
@@ -33,15 +35,17 @@ docs/i18n/CI commits), `--yes` (don't ask), `--force` (rebuild anyway).
 | --- | --- |
 | `.config/umbriel` | Compositor config, split into `cfg/*.toml`, plus helper `scripts/` |
 | `.local/state/noctalia/settings.toml` | Noctalia's live settings (see below) |
-| `.config/noctalia` | Noctalia colours and plugins |
+| `.local/share/noctalia/plugins` | Local Noctalia plugins: `file-search` (`/f` in the launcher, `Mod+Shift+D`) |
 | `.config/environment.d` | Session environment: Proton/HDR/shader cache (`gaming.conf`), MangoHud |
 | `.config/ghostty` | Terminal (themed by Noctalia) |
 | `.config/luciole` | File manager (see below), default for folders in `mimeapps.list` |
 | `.config/mpv` | mpv, including an HDR profile |
 | `.config/sunshine`, `.config/systemd/user` | Game streaming (see below) |
+| `.config/fcitx5`, `.config/autostart` | Pinyin input (Quick Phrase trigger cleared; Umbriel starts fcitx5) |
 | `.config/fish`, `starship.toml`, `fzf` | Shell |
-| `.config/nvim`, `yazi`, `satty`, `fastfetch`, `fontconfig` | Other tools |
-| `.local/bin` | Scripts, e.g. `dot-screenshot` |
+| `.config/yazi`, `satty`, `fastfetch`, `fontconfig`, `MangoHud` | Other tools |
+| `.local/bin` | Scripts: `ocr-region` (`Ctrl+Shift+4`), game launchers, `copy-to-phone`, `flac-convert`, `fzf-preview.sh` |
+| `.claude` | Claude Code settings and hooks (only the shared parts; see below) |
 | `system/` | Files for `/etc` (udev, WirePlumber, greetd), installed with sudo by the `.chezmoiscripts/run_onchange_after_*` scripts |
 
 ## Umbriel
@@ -106,14 +110,18 @@ Navigation binds use `allow_when_inhibited`, so they keep working when an app
 - `scripts/column-fill.py` (`Mod+Ctrl+F`): Umbriel has no "expand to available
   width", so this computes it. Assumes `gap = 8` and `border_width = 2`;
   update `GAP`/`SLOT_EXTRA` if those change.
+- `scripts/fullscreen-own-workspace.py` (autostart): a window that goes
+  fullscreen within 60s of opening moves to the empty workspace at the end of
+  its monitor (window rules can't match fullscreen).
 - `scripts/startup-obsidian.sh` (autostart): starts Obsidian after Discord so
   workspace 2 is Discord left, Obsidian right. Startup rules only match in
-  the first 60s.
+  the first 60s. Runs `~/Applications/Obsidian.AppImage` (installed with the
+  CachyOS package installer); keep that file name.
 - `effects/gradient/`: border effect for the focused window, a diagonal
   gradient from Noctalia's `accent_primary` (bottom left) to
   `accent_secondary` (top right), so it follows the wallpaper colours.
-- `~/.local/bin/dot-screenshot`: works under Umbriel (uses
-  `umbriel focused-window` / `umbriel outputs`) and Niri.
+- Screenshots (`Ctrl+Shift+1/2/3`) are Noctalia's built-in tool, piped into
+  Satty (`[shell.screenshot]` in Noctalia's settings).
 
 ## Luciole
 
@@ -211,3 +219,11 @@ to `settings.toml`; leave those out when re-adding the file.
   running through XWayland can't trigger HDR. Per game, `DXVK_NO_HDR=1`
   turns it off and `PROTON_ENABLE_WAYLAND=0` falls back to XWayland.
 - Check with `umbriel color | head -3`: `active yes` means HDR is on.
+
+## Claude Code
+
+`.claude/settings.json` and `hooks/` hold the shared settings (hooks, theme).
+The live file also gets auto-mode notes about this machine and homelab
+(hostnames, where credentials live), so it differs from the repo on purpose:
+this repo is public, so don't `chezmoi add` it wholesale; copy across only the
+parts worth sharing.
