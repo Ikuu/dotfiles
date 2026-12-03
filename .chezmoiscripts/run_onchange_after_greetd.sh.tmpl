@@ -4,6 +4,7 @@
 # greetd ends the running session).
 # chezmoi re-runs this when the file changes:
 # config.toml {{ include "system/etc/greetd/config.toml" | sha256sum }}
+# greeter.toml {{ include "system/var/lib/noctalia-greeter/greeter.toml" | sha256sum }}
 set -euo pipefail
 src="{{ .chezmoi.sourceDir }}/system/etc/greetd/config.toml"
 dest=/etc/greetd/config.toml
@@ -15,4 +16,12 @@ fi
 if command -v noctalia-greeter-apply-appearance >/dev/null; then
     # Creates/migrates /var/lib/noctalia-greeter/{greeter,sync}.toml
     sudo noctalia-greeter-apply-appearance --setup-system
+fi
+# Declarative greeter settings (after setup, which may create a default greeter.toml)
+gsrc="{{ .chezmoi.sourceDir }}/system/var/lib/noctalia-greeter/greeter.toml"
+gdest=/var/lib/noctalia-greeter/greeter.toml
+if ! sudo cmp -s "$gsrc" "$gdest"; then
+    sudo test -f "$gdest" && sudo cp -a "$gdest" "$gdest.bak"
+    sudo install -o greeter -g greeter -m 640 "$gsrc" "$gdest"
+    echo "installed $gdest (shows at the next login screen; old one in $gdest.bak)"
 fi

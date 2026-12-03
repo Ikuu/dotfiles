@@ -1,0 +1,8 @@
+# Noctalia Greeter declarative config, installed by run_onchange_after_greetd.sh.
+# Wins over sync.toml (Sync from Noctalia: wallpaper, palette, monitors).
+# Reference: https://github.com/noctalia-dev/noctalia-greeter/blob/main/docs/user/configuration.md
+
+[appearance.wallpaper]
+# Darken the synced wallpaper so the clock (drawn straight on it, in the
+# palette's light text colours) stays readable over bright skies. 0.0-1.0.
+tint = 0.4
