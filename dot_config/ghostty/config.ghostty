@@ -1,4 +1,8 @@
 background-opacity=0.8
+# Ask Umbriel for blur behind the window. Since Umbriel r1813 (2026-12-05) it
+# honours the app's own request, and false means "don't blur", even under a
+# blur = true window rule.
+background-blur=true
 
 confirm-close-surface=false
 

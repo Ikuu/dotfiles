@@ -109,6 +109,7 @@
 
 # ── Workspaces ──────────────────────────────────────────────────────────────
 "Mod+O"         = { action = "overview-toggle", repeat = false }
+"Mod+Shift+O"   = { action = "overview-toggle spread", repeat = false }  # Every window from all workspaces and monitors
 "Mod+Tab"       = "workspace-focus-last"
 "Mod+WheelUp"   = { action = "workspace-previous", cooldown_ms = 150 }
 "Mod+WheelDown" = { action = "workspace-next",     cooldown_ms = 150 }
