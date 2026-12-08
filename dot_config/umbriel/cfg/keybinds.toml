@@ -43,6 +43,9 @@
 "Ctrl+Shift+2" = { action = "spawn noctalia msg screenshot-window",     repeat = false }  # Focused window
 "Ctrl+Shift+3" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }  # Focused monitor
 "Ctrl+Shift+4" = { action = "spawn ocr-region",                         repeat = false }  # Copy text from a region (OCR)
+"Mod+Z"        = { action = "spawn speak-selection",                    repeat = false }  # Read highlighted text aloud (Azure, Mandarin); again to stop
+"Mod+Shift+Z"  = { action = "spawn speak-selection --slow",             repeat = false }  # Same, spoken slowly
+"Mod+Ctrl+Z"   = { action = "spawn speak-selection --save",             repeat = false }  # Same, and add it to the Unsorted pile in the vault
 
 # ── Media, volume, brightness ───────────────────────────────────────────────
 # Routed through Noctalia so its OSD shows.

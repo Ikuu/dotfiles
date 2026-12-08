@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Read the highlighted text aloud with Azure TTS (Mandarin voice).
+
+Bound to Mod+Z (normal) and Mod+Shift+Z (slow, `--slow`) in ~/.config/umbriel/cfg/keybinds.toml.
+Mod+Ctrl+Z (`--save`) also adds the text to the vault's Flashcards/Unsorted.md pile, to be checked
+later and sorted into Flashcards/Found by HSK level (Anki deck "Mandarin Found"), and saves its audio in the Anki converter's cache so building the card costs no
+second Azure call.
+Press any of them again while it is speaking to stop. Uses the Azure key, region and voice saved in Anki's HyperTTS add-on
+(preset "Mandarin - Hanzi"), the same as the Anki card audio, so no key lives here.
+Clips are cached in ~/.cache/speak-selection.
+"""
+import datetime, hashlib, html, json, os, re, signal, subprocess, sys, urllib.error, urllib.request
+from pathlib import Path
+
+META = Path("~/.local/share/Anki2/addons21/111623432/meta.json").expanduser()
+CACHE = Path("~/.cache/speak-selection").expanduser()
+PIDFILE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "speak-selection.pid"
+STYLE = "newscast"      # same delivery as the card audio
+SLOW_RATE = "-35%"   # Azure prosody rate for --slow (natural pitch, unlike speeding down playback)
+MAX_CHARS = 1000        # guard against accidentally reading a whole page
+
+# --save: must match AzureTTS in ~/Documents/Chinese/tools/obsidian_to_anki.py
+CARD_CACHE = Path("~/Documents/Chinese/Anki/tts-cache").expanduser()
+CARD_LUFS, CARD_PEAK = -18.0, -1.5
+FLASH = Path("~/Documents/Obsidian/Mandarin/Flashcards").expanduser()
+UNSORTED = FLASH / "Unsorted.md"
+UNSORTED_HEADER = """# Unsorted
+
+Words and phrases saved with Mod+Ctrl+Z while reading. Not cards yet: ask Claude to sort the pile.
+Each one is checked, then goes into the Found folder by HSK level (Anki deck "Mandarin Found").
+Audio is already in the converter's cache.
+
+"""
+
+
+def notify(title, body=""):
+    subprocess.run(["notify-send", "-a", "Speak", "-i", "audio-speakers", title, body])
+
+
+def stop_running():
+    """If a previous clip is still playing, stop it and return True."""
+    try:
+        pid = int(PIDFILE.read_text())
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except (FileNotFoundError, ValueError, ProcessLookupError, PermissionError):
+        return False
+    finally:
+        PIDFILE.unlink(missing_ok=True)
+
+
+def settings():
+    cfg = json.loads(META.read_text())["config"]
+    azure = cfg["configuration"]["service_config"]["Azure"]
+    preset = next(p for p in cfg["presets"].values() if p["name"].startswith("Mandarin - Hanzi"))
+    long_name = preset["voice_selection"]["voice"]["voice_id"]["voice_key"]["name"]
+    m = re.search(r"\((\w\w-\w\w), (\w+)\)", long_name)   # "...(zh-CN, YunxiNeural)"
+    return azure["api_key"], azure["region"], f"{m.group(1)}-{m.group(2)}"
+
+
+def synthesise(text, key, region, voice, rate=None):
+    path = CACHE / (hashlib.sha1(f"{voice}|{STYLE}|{rate or ''}|{text}".encode()).hexdigest()[:20] + ".mp3")
+    if path.exists() and path.stat().st_size > 0:
+        return path
+    inner = html.escape(text)
+    if rate:
+        inner = f"<prosody rate='{rate}'>{inner}</prosody>"
+    ssml = (f"<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' "
+            f"xmlns:mstts='https://www.w3.org/2001/mstts' xml:lang='zh-CN'><voice name='{voice}'>"
+            f"<mstts:express-as style='{STYLE}'>{inner}</mstts:express-as></voice></speak>")
+    req = urllib.request.Request(
+        f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1",
+        data=ssml.encode(), method="POST", headers={
+            "Ocp-Apim-Subscription-Key": key,
+            "Content-Type": "application/ssml+xml",
+            "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+            "User-Agent": "speak-selection",
+        })
+    with urllib.request.urlopen(req, timeout=15) as r:
+        data = r.read()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+def card_audio(text, key, region, voice):
+    """Same file name and loudness as the converter's card audio, so it is reused when the card is built."""
+    name = hashlib.sha1(f"{voice}|{STYLE}|{CARD_LUFS}|{text}".encode()).hexdigest()[:20]
+    path = CARD_CACHE / f"mandarin-tts-{name}.mp3"
+    if path.exists() and path.stat().st_size > 0:
+        return path
+    raw = synthesise(text, key, region, voice)
+    log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(raw), "-af", "ebur128=peak=true",
+                          "-f", "null", "-"], capture_output=True, text=True).stderr
+    try:
+        summary = log.split("Integrated loudness:")[1]
+        lufs = float(summary.split("I:")[1].split("LUFS")[0])
+        peak = float(summary.split("Peak:")[1].split("dBFS")[0])
+        gain = min(CARD_LUFS - lufs, CARD_PEAK - peak)
+    except (IndexError, ValueError):
+        gain = 0.0
+    CARD_CACHE.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", f"volume={gain:.2f}dB",
+                    "-ar", "24000", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "48k", str(path)], check=True)
+    return path
+
+
+def already_have(text):
+    """Name of the note that already holds this text, if any."""
+    for f in sorted(FLASH.glob("W* *.md")) + sorted((FLASH / "Found").glob("*.md")) + [UNSORTED]:
+        if f.exists() and text in f.read_text():
+            return f.stem
+    return None
+
+
+def source():
+    """Title of the focused window, e.g. the web page the text came from."""
+    out = subprocess.run(["umbriel", "focused-window"], capture_output=True, text=True).stdout.split("\t")
+    title = out[1].strip() if len(out) > 1 else ""
+    return re.sub(r"\s+[—–-]\s+Waterfox$", "", title).replace("|", "/")
+
+
+def save(text):
+    where = already_have(text)
+    if where:
+        notify("Already saved", f"{text}\n(in {where})")
+        return
+    if not UNSORTED.exists():
+        UNSORTED.write_text(UNSORTED_HEADER)
+    line = f"- {text} · {datetime.date.today().isoformat()}"
+    if src := source():
+        line += f" · {src}"
+    with UNSORTED.open("a") as f:
+        f.write(line + "\n")
+    notify("Saved to Unsorted", text)
+
+
+def main():
+    if stop_running():
+        return
+    text = subprocess.run(["wl-paste", "--primary", "--no-newline"],
+                          capture_output=True, text=True).stdout
+    text = " ".join(text.split())
+    if not text:
+        notify("Nothing selected", "Highlight some text first.")
+        return
+    if len(text) > MAX_CHARS:
+        notify("Selection too long", f"{len(text)} characters (limit {MAX_CHARS}).")
+        return
+    saving = "--save" in sys.argv
+    try:
+        if saving:
+            clip = card_audio(text, *settings())
+        else:
+            clip = synthesise(text, *settings(), rate=SLOW_RATE if "--slow" in sys.argv else None)
+    except urllib.error.HTTPError as e:
+        hint = " (Azure subscription or key problem?)" if e.code in (401, 403) else ""
+        notify("Azure TTS failed", f"HTTP {e.code}{hint}")
+        return
+    except Exception as e:
+        notify("Azure TTS failed", str(e)[:200])
+        return
+    if saving:
+        save(text)
+    player = subprocess.Popen(["mpv", "--no-video", "--really-quiet", str(clip)])
+    PIDFILE.write_text(str(player.pid))
+    player.wait()
+    PIDFILE.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
