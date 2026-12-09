@@ -48,7 +48,7 @@ def move_to_empty(win):
     target = max(empty, key=lambda ws: ws["index"])
     msg("window-focus", win["id"])
     if focused_on(win["id"]):
-        msg("window-move-to-workspace", target["index"], "--output", win["output"])
+        msg("window-move-to-workspace", "--index", target["index"], "--output", win["output"])
 
 def main():
     proc = subprocess.Popen(["umbriel", "subscribe", "windows"],

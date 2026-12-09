@@ -1,0 +1,11 @@
+#!/bin/sh
+# Mod+N: pin the Noctalia bar open, or hand it back to auto-hide.
+state="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bar-pinned"
+if [ -e "$state" ]; then
+    rm -f "$state"
+    noctalia msg bar-auto-hide-set on
+else
+    touch "$state"
+    noctalia msg bar-auto-hide-set off
+fi
+logger -t bar-peek "pinned=$([ -e "$state" ] && echo yes || echo no)"
