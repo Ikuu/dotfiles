@@ -31,7 +31,7 @@ Expects these to be installed: `umbriel`, `noctalia`, `ghostty`, `fish`,
 | `.config/fcitx5`, `.config/autostart` | Pinyin input (Quick Phrase trigger cleared; Umbriel starts fcitx5) |
 | `.config/fish`, `starship.toml`, `fzf` | Shell |
 | `.config/yazi`, `satty`, `fastfetch`, `fontconfig`, `MangoHud` | Other tools |
-| `.local/bin` | Scripts: `bar-peek` (`Mod+N`), `ocr-region` (`Ctrl+Shift+4`), `speak-selection` (`Mod+Z`), game launchers, `copy-to-phone`, `flac-convert`, `fzf-preview.sh` |
+| `.local/bin` | Scripts: `ocr-region` (`Ctrl+Shift+4`), `speak-selection` (`Mod+Z`), game launchers, `copy-to-phone`, `flac-convert`, `fzf-preview.sh` |
 | `.claude` | Claude Code settings and hooks (only the shared parts; see below) |
 | `system/` | Files for `/etc` (udev, WirePlumber, greetd), installed with sudo by the `.chezmoiscripts/run_onchange_after_*` scripts |
 
@@ -64,7 +64,6 @@ changes need an Umbriel restart. Check edits with `umbriel config validate`.
 | `Mod+`` ` | Drop-down terminal |
 | `Mod+D` / `S` / `Shift+S` | Launcher / control center / Noctalia settings |
 | `Mod+Shift+D` / `Mod+Semicolon` | File search / emoji picker (launcher) |
-| `Mod+N` | Pin the bar open / back to auto-hide |
 | `Mod+V` / `Mod+Ctrl+V` | Clipboard history / clear it |
 | `Alt+Tab` | Window switcher |
 | `Mod+Alt+L` / `Mod+Shift+Q` | Lock / session menu |
@@ -195,14 +194,6 @@ shortened and 90% opaque with the media widget and active window title in the ce
 on the right, network name hidden, notifications follow the focused monitor,
 `umbriel-companion` plugin enabled. Colour templates: gtk3, gtk4, ghostty,
 umbriel and luciole (built in), yazi (community).
-
-The bar auto-hides and slides in when the pointer reaches the top edge
-(`auto_hide`). It doesn't reserve space, so windows use the full height and
-the bar draws over them (`reserve_space = false`), and it stays hidden on
-workspace switches (`show_on_workspace_switch = false`). `Mod+N` runs
-`bar-peek`, which pins the bar open or hands it back to auto-hide. It uses
-`bar-auto-hide-set`, which lasts only until Noctalia next reloads its settings. Plain
-`bar-toggle` shows no visible change while auto-hide is on.
 
 While streaming, Noctalia adds lock screen widgets for the `sunshine` output
 to `settings.toml`; leave those out when re-adding the file.
