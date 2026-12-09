@@ -13,7 +13,7 @@ scale            = 1.0
 focus_at_startup = true
 vrr              = "fullscreen_any"  # VRR stays on while any workspace here has a fullscreen window
 hdr              = "auto"
-min_workspaces   = 2  # Workspace 2 always exists, for the startup layout in rules.toml
+min_workspaces   = 2  # Workspace 2 always exists
 
 # Acer XB271HU (right). No HDR support.
 [output.DP-2]

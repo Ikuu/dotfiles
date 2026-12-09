@@ -14,10 +14,8 @@ autostart = [
   "/usr/lib/polkit-kde-authentication-agent-1",  # Polkit password prompts (pkexec, package installer, etc.)
   "fcitx5 -d --replace",  # Chinese (Pinyin) input; Ctrl+Space switches English/中文
   "/home/alex/.config/umbriel/scripts/fullscreen-own-workspace.py",  # Fullscreen-on-open windows get their own workspace
-
-  # Startup layout (placement rules are at the end of rules.toml)
   "discord",
-  "/home/alex/.config/umbriel/scripts/startup-obsidian.sh",  # Waits for Discord
+  "/home/alex/Applications/Obsidian.AppImage --no-sandbox --enable-wayland-ime --wayland-text-input-version=3",
 ]
 
 # ── Environment ─────────────────────────────────────────────────────────────

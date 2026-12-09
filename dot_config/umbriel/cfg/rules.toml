@@ -121,23 +121,6 @@ default_floating_size = { width = 0.4, height = 0.45 }
 default_position      = { x = 0, y = 0, anchor = "center" }
 blur_optimized        = false  # Blur the windows behind it, not the wallpaper
 
-# ── Startup layout ──────────────────────────────────────────────────────────
-# Only windows opened at login (first 60s); later ones open as usual. The apps
-# are started from general.toml. DP-1 workspace 2: Discord left, Obsidian
-# right (scripts/startup-obsidian.sh starts Obsidian after Discord).
-
-[[window_rule]]
-match.app_id      = "^discord$"
-match.at_startup  = true
-default_output    = "DP-1"
-default_workspace = 2
-
-[[window_rule]]
-match.app_id      = "^md\\.obsidian\\.Obsidian$"
-match.at_startup  = true
-default_output    = "DP-1"
-default_workspace = 2
-
 # ── Layer rules (Noctalia bar, panels, notifications) ───────────────────────
 # Blur only shows where Noctalia is translucent.
 # https://docs.noctalia.dev/umbriel/layer-rules/
