@@ -46,12 +46,14 @@ function __usage_claude
     echo
 
     for line in $out
-        # Usage limit lines: "Current session: 70% used · resets Nov 13, 6:10pm (Europe/London)"
-        if set -l m (string match -r '^Current (.+): (\d+)% used · resets (.+?)( \(.*\))?$' -- $line)
+        # Usage limit lines: "Current session: 46% used · 2h 26m of 5h · resets Dec 12, 2:30pm (Europe/London)"
+        # (the middle part is missing in older Claude Code versions)
+        if set -l m (string match -r '^Current (.+): (\d+)% used(.*?) · resets (.+?)( \(.*\))?$' -- $line)
             set -l label $m[2]
             set label (string replace -r '^week \((.+)\)$' 'Week · $1' -- $label)
             set label (string replace -r '^session$' 'Session' -- $label)
-            __usage_row $label $m[3] "resets $m[4]"
+            set -l elapsed (string replace -r '^ · (.+)$' '$1 · ' -- $m[4])
+            __usage_row $label $m[3] "$elapsed""resets $m[5]"
             continue
         end
 
