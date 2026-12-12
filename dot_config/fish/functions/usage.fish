@@ -58,13 +58,18 @@ function __usage_claude
 
     for line in $out
         # Usage limit lines: "Current session: 46% used · 2h 26m of 5h · resets Dec 12, 2:30pm (Europe/London)"
-        # (the middle part is missing in older Claude Code versions)
-        if set -l m (string match -r '^Current (.+): (\d+)% used(.*?) · resets (.+?)( \(.*\))?$' -- $line)
+        # Everything after "used" is optional: right after a reset it is just "Current session: 0% used"
+        if set -l m (string match -r '^Current (.+?): (\d+)% used(.*)$' -- $line)
             set -l label $m[2]
             set label (string replace -r '^week \((.+)\)$' 'Week · $1' -- $label)
             set label (string replace -r '^session$' 'Session' -- $label)
-            set -l elapsed (string replace -r '^ · (.+)$' '$1 · ' -- $m[4])
-            __usage_row $label $m[3] "$elapsed""resets $m[5]"
+            # Drop the leading separator and the trailing timezone
+            set -l note (string replace -r '^ · ' '' -- "$m[4]" | string replace -r ' \([^)]*\)$' '')
+            # The 5-hour window only starts with the next message, so there is no reset time yet
+            if test -z "$note" -a "$label" = Session
+                set note 'no active window · 5h starts with your next message'
+            end
+            __usage_row $label $m[3] "$note"
             continue
         end
 
