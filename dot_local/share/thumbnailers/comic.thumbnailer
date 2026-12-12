@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/home/alex/.local/bin/comic-thumbnailer
+Exec=/home/alex/.local/bin/comic-thumbnailer %i %o %s
+MimeType=application/vnd.comicbook+zip;application/x-cbz;application/vnd.comicbook-rar;application/x-cbr;application/x-cb7;application/x-cbt;

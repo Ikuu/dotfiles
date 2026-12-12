@@ -31,6 +31,8 @@ preview_width = 600
 
 # Thumbnails: "all" includes network shares (/media/smb); the default "local" skips them
 thumbnail_policy = "all"
+# Max source size in MiB (default 64 skips large comics)
+thumbnail_max_file_mib = 1024
 
 # Behaviour
 typing_mode = "typeahead"

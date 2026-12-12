@@ -1,0 +1,26 @@
+#!/usr/bin/python3 -I
+"""Comic archive cover thumbnailer: comic-thumbnailer INPUT OUTPUT SIZE"""
+import io, re, subprocess, sys
+from PIL import Image, ImageOps
+
+src, out, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
+EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp")
+
+def bsdtar(*args):
+    return subprocess.run(["/usr/bin/bsdtar", *args], stdout=subprocess.PIPE, check=True).stdout
+
+def natural(name):
+    return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"([0-9]+)", name.lower())]
+
+names = [n for n in bsdtar("-tf", src).decode("utf-8", "surrogateescape").splitlines()
+         if n.lower().endswith(EXTS) and "__MACOSX" not in n and not n.split("/")[-1].startswith(".")]
+if not names:
+    sys.exit("no images in archive")
+pages = sorted(names, key=natural)
+cover = next((n for n in pages if re.match(r"(cover|folder)\.", n.split("/")[-1].lower())), pages[0])
+# bsdtar treats the member name as a glob, so escape its special characters
+pattern = re.sub(r"([\\*?\[\]])", r"\\\1", cover)
+img = Image.open(io.BytesIO(bsdtar("-xOqf", src, "--", pattern)))
+img = ImageOps.exif_transpose(img)
+img.thumbnail((size, size))
+img.convert("RGBA").save(out, "PNG")
