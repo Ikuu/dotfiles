@@ -1,7 +1,9 @@
 function usage --description 'Show Claude Code and Azure Speech usage with gradient progress bars'
     # usage                 both, Claude first
-    # usage claude [--raw]  Claude Code plan usage (--raw: the original /usage output)
-    # usage azure [--refresh|--raw]
+    # usage -v              both, with Claude's "What's contributing" breakdown and Azure's daily list
+    # usage claude [-v|--verbose|--raw]
+    #                       Claude Code plan usage (--raw: the original /usage output)
+    # usage azure [-v|--verbose|--refresh|--raw]
     #                       Azure Speech (F0) characters this month; cached 15 min, --refresh skips the cache
     switch "$argv[1]"
         case claude
@@ -11,8 +13,11 @@ function usage --description 'Show Claude Code and Azure Speech usage with gradi
         case ''
             __usage_claude
             __usage_azure
+        case -v --verbose
+            __usage_claude --verbose
+            __usage_azure --verbose
         case -h --help help
-            echo "usage [claude|azure]   claude: --raw   azure: --refresh, --raw"
+            echo "usage [-v] [claude|azure]   -v/--verbose: more detail   claude: --raw   azure: --refresh, --raw"
         case '*'
             echo "usage: unknown provider '$argv[1]' (claude or azure)" >&2
             return 1
@@ -21,6 +26,12 @@ end
 
 # ── Claude ────────────────────────────────────────────────────────────────────
 function __usage_claude
+    set -l verbose 0
+    if contains -- "$argv[1]" -v --verbose
+        set verbose 1
+        set -e argv[1]
+    end
+
     if set -q argv[1]
         if test "$argv[1]" = --raw
             claude -p "/usage" </dev/null
@@ -57,8 +68,9 @@ function __usage_claude
             continue
         end
 
-        # Section header
+        # Section header; everything from here on is only shown with --verbose
         if string match -q "What's contributing*" -- $line
+            test $verbose = 1; or break
             echo
             echo "  $bold$line$normal"
             continue
@@ -110,8 +122,11 @@ function __usage_azure
 
     set -l refresh 0
     set -l raw 0
+    set -l verbose 0
     for a in $argv
         switch $a
+            case -v --verbose
+                set verbose 1
             case --refresh
                 set refresh 1
             case --raw
@@ -196,13 +211,13 @@ function __usage_azure
         $dim (__usage_thousands (math $quota - $total)) (__usage_thousands (math "floor(($quota - $total) / 6)")) $normal
     printf '  %-20s %s%s%s characters\n' Today $bold (__usage_thousands $today) $normal
 
-    # Busiest days this month, most recent first
-    if set -q days[1]
+    # Days with audio this month, most recent first (--verbose only)
+    if test $verbose = 1; and set -q days[1]
         echo
         echo "  $dim""Days with audio this month:$normal"
         for d in (printf '%s\n' $days | sort -r | head -n 7)
             set -l p (string split ' ' -- $d)
-            printf '    %s%s%s  %8s\n' $dim (date -d $p[1] '+%a %b %-d') $normal (__usage_thousands $p[2])
+            printf '    %s%s%s  %8s\n' $dim (date -d $p[1] '+%a %b %e') $normal (__usage_thousands $p[2])
         end
     end
     echo
