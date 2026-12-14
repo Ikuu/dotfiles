@@ -113,6 +113,7 @@ spawn_when_empty  = "ghostty --class=com.mitchellh.ghostty.quake --background-op
 hide_when_empty   = true  # Hide when the last terminal closes (e.g. `exit`)
 proportional_size = true  # Keep its size as a share of the screen on either monitor
 modal             = false # Stays up when clicking windows behind it; close with Mod+`
+capture_launches  = false # Apps launched while it is up open on the workspace, not in here
 
 [[window_rule]]
 match.app_id          = "^com\\.mitchellh\\.ghostty\\.quake$"
