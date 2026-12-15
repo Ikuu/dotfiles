@@ -229,6 +229,10 @@ function __usage_azure
     echo
 end
 
+# ── Codex (OpenAI) ────────────────────────────────────────────────────────────
+# Live quota from `codex app-server` (account/rateLimits/read). If that fails
+# (offline, logged out, timeout) it falls back to the newest snapshot in the
+# local session logs, which is only as fresh as the last Codex run.
 function __usage_codex
     argparse 'v/verbose' 'raw' -- $argv; or return 1
     if set -q argv[1]
@@ -239,103 +243,200 @@ function __usage_codex
     set -q _flag_verbose; and set mode verbose
     set -q _flag_raw; and set mode raw
 
-    # Read only token events. A quota refresh may repeat the previous totals.
     set -l lines (python3 -c '
 import datetime as dt
-import json, os, sys, time
+import json, os, selectors, subprocess, sys, time
 from pathlib import Path
 
 mode = sys.argv[1]
 root = Path(os.getenv("CODEX_HOME") or Path.home() / ".codex")
 now = time.time()
-latest = 0
-limits = {}
-totals = [0, 0, 0, 0]
-sessions = 0
-for path in (root / "sessions").rglob("*.jsonl"):
-    try:
-        if path.stat().st_mtime < latest and mode != "verbose":
-            continue
-        stream = path.open("rb")
-    except OSError:
-        continue
-    previous = None
-    counted = False
-    with stream:
-        for line in stream:
-            if b"\"token_count\"" not in line:
-                continue
-            try:
-                event = json.loads(line)
-                payload = event.get("payload")
-                if event.get("type") != "event_msg" or payload.get("type") != "token_count":
-                    continue
-                stamp = dt.datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00")).timestamp()
-            except (ValueError, KeyError, AttributeError):
-                continue
-            quota = payload.get("rate_limits") or {}
-            if stamp >= latest and quota.get("limit_id") in (None, "codex") and (quota.get("primary") or quota.get("secondary")):
-                latest, limits = stamp, quota
-            if mode != "verbose":
-                continue
-            info = payload.get("info") or {}
-            total = info.get("total_token_usage")
-            usage = info.get("last_token_usage")
-            if not usage or (total and total == previous):
-                continue
-            previous = total
-            if stamp < now - 86400:
-                continue
-            if not counted:
-                sessions += 1
-                counted = True
-            for i, key in enumerate(("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")):
-                totals[i] += usage.get(key, 0)
 
+def live():
+    """Ask the Codex app server for the current limits; None on any failure."""
+    try:
+        proc = subprocess.Popen(["codex", "app-server"], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    try:
+        for msg in ({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                     "params": {"clientInfo": {"name": "usage", "version": "1"}}},
+                    {"jsonrpc": "2.0", "method": "initialized"},
+                    {"jsonrpc": "2.0", "id": 2, "method": "account/rateLimits/read"}):
+            proc.stdin.write((json.dumps(msg) + "\n").encode())
+        proc.stdin.flush()
+        sel = selectors.DefaultSelector()
+        sel.register(proc.stdout, selectors.EVENT_READ)
+        deadline = time.monotonic() + 5
+        while (left := deadline - time.monotonic()) > 0:
+            if not sel.select(left):
+                break
+            line = proc.stdout.readline()
+            if not line:
+                break
+            try:
+                reply = json.loads(line)
+            except ValueError:
+                continue
+            if reply.get("id") == 2:
+                return reply.get("result")
+    except OSError:
+        pass
+    finally:
+        proc.kill()
+        proc.wait()
+    return None
+
+def from_live(result):
+    """Reshape the app server reply into the session-log format."""
+    limits = (result.get("rateLimitsByLimitId") or {}).get("codex") or result.get("rateLimits") or {}
+    out = {}
+    for key in ("primary", "secondary"):
+        w = limits.get(key)
+        if w:
+            out[key] = {"used_percent": w.get("usedPercent"),
+                        "window_minutes": w.get("windowDurationMins"),
+                        "resets_at": w.get("resetsAt")}
+    return out
+
+# Session logs: newest quota snapshot, plus last-24h tokens for --verbose
+def scan_logs(want_quota):
+    latest, limits = 0, {}
+    totals, sessions = [0, 0, 0, 0], 0
+    for path in (root / "sessions").rglob("*.jsonl"):
+        try:
+            mtime = path.stat().st_mtime
+            if mtime < latest and mode != "verbose":
+                continue
+            if not want_quota and mtime < now - 86400:
+                continue
+            stream = path.open("rb")
+        except OSError:
+            continue
+        previous, counted = None, False
+        with stream:
+            for line in stream:
+                if b"\"token_count\"" not in line:
+                    continue
+                try:
+                    event = json.loads(line)
+                    payload = event.get("payload")
+                    if event.get("type") != "event_msg" or payload.get("type") != "token_count":
+                        continue
+                    stamp = dt.datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00")).timestamp()
+                except (ValueError, KeyError, AttributeError):
+                    continue
+                quota = payload.get("rate_limits") or {}
+                if want_quota and stamp >= latest and quota.get("limit_id") in (None, "codex") and (quota.get("primary") or quota.get("secondary")):
+                    latest, limits = stamp, quota
+                if mode != "verbose":
+                    continue
+                info = payload.get("info") or {}
+                total = info.get("total_token_usage")
+                usage = info.get("last_token_usage")
+                # A quota refresh can repeat the previous totals
+                if not usage or (total and total == previous):
+                    continue
+                previous = total
+                if stamp < now - 86400:
+                    continue
+                if not counted:
+                    sessions += 1
+                    counted = True
+                for i, key in enumerate(("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")):
+                    totals[i] += usage.get(key, 0)
+    return latest, limits, totals, sessions
+
+result = live()
 if mode == "raw":
+    if result is not None:
+        print(json.dumps(result, indent=2))
+        sys.exit(0)
+    latest, limits, _, _ = scan_logs(True)
     print(json.dumps(limits, indent=2))
     sys.exit(0 if limits else 1)
 
-def local(stamp):
-    return time.strftime("%d %b %H:%M", time.localtime(stamp))
-
-if latest:
-    print("  Last recorded", local(latest))
+latest = None
+if result is not None:
+    limits = from_live(result)
+    reset_credits = (result.get("rateLimitResetCredits") or {}).get("availableCount") or 0
+    if mode == "verbose":
+        _, _, totals, sessions = scan_logs(False)
 else:
-    print("  No local Codex quota snapshot available.")
+    latest, limits, totals, sessions = scan_logs(True)
+    reset_credits = 0
+
+# Same style as Claude: "Dec 15, 2:40pm", "Dec 17, 8am"
+def when(stamp):
+    t = time.localtime(stamp)
+    minutes = f":{t.tm_min:02d}" if t.tm_min else ""
+    month = time.strftime("%b", t)
+    half = "am" if t.tm_hour < 12 else "pm"
+    return f"{month} {t.tm_mday}, {t.tm_hour % 12 or 12}{minutes}{half}"
+
+if latest is not None:
+    if latest:
+        print(f"  Live check failed · from local logs, last recorded {when(latest)}")
+    else:
+        print("  No local Codex quota snapshot available.")
 for key in ("primary", "secondary"):
     window = limits.get(key)
     if not window or window.get("used_percent") is None:
         continue
     minutes = window.get("window_minutes")
-    label = {300: "Session (5h)", 10080: "Week"}.get(minutes, f"{minutes} min" if minutes else key.title())
+    label = {300: "Session", 10080: "Week"}.get(minutes, f"{minutes} min" if minutes else key.title())
     reset = window.get("resets_at")
     if reset and reset <= now:
-        print(f"  {label}: reset since last snapshot")
+        print(f"bar|{label}|0|reset since last snapshot")
         continue
-    note = "resets " + local(reset) if reset else "reset unknown"
+    parts = []
+    if reset and minutes:
+        elapsed = max(0, now - (reset - minutes * 60))
+        if minutes == 10080:
+            parts.append(f"day {min(7, int(elapsed // 86400) + 1)} of 7")
+        elif minutes == 300:
+            h, m = divmod(int(elapsed // 60), 60)
+            parts.append((f"{h}h {m}m" if h else f"{m}m") + " of 5h")
+    parts.append("resets " + when(reset) if reset else "reset unknown")
     percent = window["used_percent"]
+    note = " · ".join(parts)
     print(f"bar|{label}|{percent:g}|{note}")
+if reset_credits:
+    plural = "s" if reset_credits > 1 else ""
+    print(f"note|{reset_credits} free limit reset{plural} available")
 if mode == "verbose":
     inputs, cached, outputs, reasoning = totals
     print()
-    print(f"  Last 24h · {sessions} local sessions · {inputs + outputs:,} tokens")
-    print(f"  Input  {inputs:,} ({cached:,} cached)")
-    print(f"  Output {outputs:,} ({reasoning:,} reasoning)")
+    print(f"head|Last 24h|{sessions} local sessions · {inputs + outputs:,} tokens")
+    print(f"    Input   {inputs:,} ({cached:,} cached)")
+    print(f"    Output  {outputs:,} ({reasoning:,} reasoning)")
 ' $mode)
     set -l result $status
     if test "$mode" = raw
         printf '%s\n' $lines
         return $result
     end
+
+    set -l bold (set_color --bold)
+    set -l dim (set_color brblack)
+    set -l cyan (set_color cyan)
+    set -l normal (set_color normal)
+
     echo
-    echo "  $(set_color --bold cyan) Codex (OpenAI) usage$(set_color normal)"
+    echo "  $bold$cyan Codex usage$normal"
+    echo
     for line in $lines
-        if string match -q 'bar|*' -- "$line"
-            set -l fields (string split '|' -- "$line")
-            __usage_row $fields[2..4]
-        else
-            echo "$line"
+        set -l fields (string split '|' -- "$line")
+        switch $fields[1]
+            case bar
+                __usage_row $fields[2..4]
+            case note
+                echo "  $dim$fields[2]$normal"
+            case head
+                echo "  $cyan$bold$fields[2]$normal  $dim$fields[3]$normal"
+            case '*'
+                echo "$line"
         end
     end
     echo
