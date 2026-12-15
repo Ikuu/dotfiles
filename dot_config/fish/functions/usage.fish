@@ -1,25 +1,26 @@
-function usage --description 'Show Claude Code and Azure Speech usage with gradient progress bars'
-    # usage                 both, Claude first
-    # usage -v              both, with Claude's "What's contributing" breakdown and Azure's daily list
-    # usage claude [-v|--verbose|--raw]
-    #                       Claude Code plan usage (--raw: the original /usage output)
-    # usage azure [-v|--verbose|--refresh|--raw]
-    #                       Azure Speech (F0) characters this month; cached 15 min, --refresh skips the cache
+function usage --description 'Show Claude Code, Codex and Azure Speech usage'
+    if contains -- "$argv[1]" -v --verbose; and set -q argv[2]
+        set argv $argv[2] --verbose $argv[3..]
+    end
     switch "$argv[1]"
         case claude
             __usage_claude $argv[2..]
+        case codex openai
+            __usage_codex $argv[2..]
         case azure
             __usage_azure $argv[2..]
         case ''
             __usage_claude
+            __usage_codex
             __usage_azure
         case -v --verbose
             __usage_claude --verbose
+            __usage_codex --verbose
             __usage_azure --verbose
         case -h --help help
-            echo "usage [-v] [claude|azure]   -v/--verbose: more detail   claude: --raw   azure: --refresh, --raw"
+            echo "usage [-v] [claude|codex|openai|azure]   -v/--verbose: more detail   claude/codex/openai: --raw   azure: --refresh, --raw"
         case '*'
-            echo "usage: unknown provider '$argv[1]' (claude or azure)" >&2
+            echo "usage: unknown provider '$argv[1]' (claude, codex, openai or azure)" >&2
             return 1
     end
 end
@@ -226,6 +227,119 @@ function __usage_azure
         end
     end
     echo
+end
+
+function __usage_codex
+    argparse 'v/verbose' 'raw' -- $argv; or return 1
+    if set -q argv[1]
+        echo "usage codex [-v|--verbose|--raw]" >&2
+        return 1
+    end
+    set -l mode summary
+    set -q _flag_verbose; and set mode verbose
+    set -q _flag_raw; and set mode raw
+
+    # Read only token events. A quota refresh may repeat the previous totals.
+    set -l lines (python3 -c '
+import datetime as dt
+import json, os, sys, time
+from pathlib import Path
+
+mode = sys.argv[1]
+root = Path(os.getenv("CODEX_HOME") or Path.home() / ".codex")
+now = time.time()
+latest = 0
+limits = {}
+totals = [0, 0, 0, 0]
+sessions = 0
+for path in (root / "sessions").rglob("*.jsonl"):
+    try:
+        if path.stat().st_mtime < latest and mode != "verbose":
+            continue
+        stream = path.open("rb")
+    except OSError:
+        continue
+    previous = None
+    counted = False
+    with stream:
+        for line in stream:
+            if b"\"token_count\"" not in line:
+                continue
+            try:
+                event = json.loads(line)
+                payload = event.get("payload")
+                if event.get("type") != "event_msg" or payload.get("type") != "token_count":
+                    continue
+                stamp = dt.datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00")).timestamp()
+            except (ValueError, KeyError, AttributeError):
+                continue
+            quota = payload.get("rate_limits") or {}
+            if stamp >= latest and quota.get("limit_id") in (None, "codex") and (quota.get("primary") or quota.get("secondary")):
+                latest, limits = stamp, quota
+            if mode != "verbose":
+                continue
+            info = payload.get("info") or {}
+            total = info.get("total_token_usage")
+            usage = info.get("last_token_usage")
+            if not usage or (total and total == previous):
+                continue
+            previous = total
+            if stamp < now - 86400:
+                continue
+            if not counted:
+                sessions += 1
+                counted = True
+            for i, key in enumerate(("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")):
+                totals[i] += usage.get(key, 0)
+
+if mode == "raw":
+    print(json.dumps(limits, indent=2))
+    sys.exit(0 if limits else 1)
+
+def local(stamp):
+    return time.strftime("%d %b %H:%M", time.localtime(stamp))
+
+if latest:
+    print("  Last recorded", local(latest))
+else:
+    print("  No local Codex quota snapshot available.")
+for key in ("primary", "secondary"):
+    window = limits.get(key)
+    if not window or window.get("used_percent") is None:
+        continue
+    minutes = window.get("window_minutes")
+    label = {300: "Session (5h)", 10080: "Week"}.get(minutes, f"{minutes} min" if minutes else key.title())
+    reset = window.get("resets_at")
+    if reset and reset <= now:
+        print(f"  {label}: reset since last snapshot")
+        continue
+    note = "resets " + local(reset) if reset else "reset unknown"
+    percent = window["used_percent"]
+    print(f"bar|{label}|{percent:g}|{note}")
+if mode == "verbose":
+    inputs, cached, outputs, reasoning = totals
+    print()
+    print(f"  Last 24h · {sessions} local sessions · {inputs + outputs:,} tokens")
+    print(f"  Input  {inputs:,} ({cached:,} cached)")
+    print(f"  Output {outputs:,} ({reasoning:,} reasoning)")
+' $mode)
+    set -l result $status
+    if test "$mode" = raw
+        printf '%s\n' $lines
+        return $result
+    end
+    echo
+    echo "  $(set_color --bold cyan) Codex (OpenAI) usage$(set_color normal)"
+    for line in $lines
+        if string match -q 'bar|*' -- "$line"
+            set -l fields (string split '|' -- "$line")
+            __usage_row $fields[2..4]
+        else
+            echo "$line"
+        end
+    end
+    echo
+    return $result
 end
 
 # ── Shared ────────────────────────────────────────────────────────────────────
