@@ -6,7 +6,7 @@
 # with other windows. Umbriel's window rules can't match on fullscreen, hence
 # this script.
 #
-# Only new windows are moved: going fullscreen later (Mod+F, a browser video)
+# Only new windows are moved: going fullscreen later (Mod+Shift+F, a browser video)
 # leaves the window where it is. Each window is moved at most once.
 import json
 import subprocess
