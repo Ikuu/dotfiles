@@ -12,6 +12,8 @@
 
 [Setup](#setup) · [What's here](#whats-here) · [Keybinds](#keybinds) · [Scripts](#scripts) · [Desktop](#desktop) · [Gaming](#gaming-and-video) · [Maintenance](#maintenance)
 
+![Desktop with a Ghostty terminal and Waterfox side by side under the Noctalia bar](.github/assets/desktop.webp)
+
 </div>
 
 ## At a glance
