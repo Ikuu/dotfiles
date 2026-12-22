@@ -11,6 +11,9 @@ function fish_greeting
 end
 #
 
-fzf --fish | source
-starship init fish | source
-zoxide init --cmd cd fish | source
+# Only for shells you type in; scripts keep the plain cd
+if status is-interactive
+    fzf --fish | source
+    starship init fish | source
+    zoxide init --cmd cd fish | source
+end
