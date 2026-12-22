@@ -1,3 +1,41 @@
 #!/bin/bash
+# Convert every .flac under the current folder to 320k AAC (.m4a), then delete the .flac.
+# The original is only deleted if decoding and encoding both succeed and the .m4a is as long
+# as the .flac says it should be. Anything else is kept and listed at the end.
+set -uo pipefail
 
-find . -name '*.flac' -exec sh -c 'ffmpeg -i "$1" -f caf - | fdkaac -b320 - -o "${1%.flac}.m4a" && rm "${1%.flac}.flac"' _ {} \;
+duration() { ffprobe -v error -select_streams a:0 -show_entries stream=duration -of csv=p=0 "$1" </dev/null; }
+
+convert() {
+    local src=$1 out="${1%.flac}.m4a" part="${1%.flac}.m4a.part" want got
+    if [[ -e $out ]]; then
+        echo "  $out already exists" >&2
+        return 1
+    fi
+    # -xerror + explode: stop on damaged audio instead of skipping over it
+    if ! ffmpeg -v error -xerror -err_detect explode -i "$src" -map 0:a:0 -f caf - </dev/null |
+            fdkaac -S -b320 - -o "$part"; then
+        rm -f "$part"
+        return 1
+    fi
+    want=$(duration "$src")
+    got=$(duration "$part")
+    if ! awk -v w="$want" -v g="$got" 'BEGIN { exit !(w + 0 > 0 && g >= w - 0.5) }'; then
+        echo "  length mismatch: flac ${want:-?}s, m4a ${got:-?}s" >&2
+        rm -f "$part"
+        return 1
+    fi
+    mv -n "$part" "$out" && [[ ! -e $part ]] && rm "$src"
+}
+
+failed=()
+while IFS= read -r -d '' f; do
+    echo "$f"
+    convert "$f" || failed+=("$f")
+done < <(find . -type f -name '*.flac' -print0)
+
+if ((${#failed[@]})); then
+    echo "Kept ${#failed[@]} file(s) that did not convert cleanly:" >&2
+    printf '  %s\n' "${failed[@]}" >&2
+    exit 1
+fi
