@@ -211,8 +211,13 @@ to `settings.toml`; leave those out when re-adding the file.
 
 ## Claude Code
 
-`.claude/settings.json` and `hooks/` hold the shared settings (hooks, theme).
-The live file also gets auto-mode notes about this machine and homelab
-(hostnames, where credentials live), so it differs from the repo on purpose:
-this repo is public, so don't `chezmoi add` it wholesale; copy across only the
-parts worth sharing.
+`.claude/settings.json` is only partly managed. `modify_settings.json` sets the
+shared parts (theme and hooks) and leaves the rest of the live file alone: it
+also holds auto-mode notes about this machine and homelab (hostnames, where
+credentials live), and this repo is public.
+
+- Change the shared parts with `chezmoi edit --apply ~/.claude/settings.json`.
+  `chezmoi re-add` skips this file.
+- Don't `chezmoi add` it: that would put the whole live file in the repo.
+- Needs `jq`. If the live file isn't valid JSON, chezmoi stops with an error
+  and doesn't touch it.

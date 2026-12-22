@@ -1,0 +1,60 @@
+#!/bin/bash
+# chezmoi pipes the live ~/.claude/settings.json in and writes what this prints back to it.
+# Only the shared settings below are enforced: the theme, and the hooks for the events listed.
+# Everything else in the live file (auto-mode notes, model, permissions) is left alone and
+# stays out of this public repo. Change these with: chezmoi edit --apply ~/.claude/settings.json
+set -euo pipefail
+
+shared=$(cat <<'EOF'
+{
+  "theme": "dark",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/turn-timer.sh start 2>/dev/null || true"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/turn-timer.sh stop 2>/dev/null || true"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pw-play /usr/share/sounds/ocean/stereo/message-attention.oga >/dev/null 2>&1 &"
+          }
+        ]
+      }
+    ]
+  }
+}
+EOF
+)
+
+live=$(cat; printf x)  # the x keeps any trailing newline
+live=${live%x}
+if [[ -z ${live//[[:space:]]/} ]]; then  # new machine: no file yet
+    printf '%s\n' "$shared"
+    exit 0
+fi
+
+merged=$(jq --argjson s "$shared" '. + $s + {hooks: ((.hooks // {}) + $s.hooks)}' <<<"$live")
+# Already right: print it back untouched, so formatting never shows up as a difference
+if jq -e --argjson m "$merged" '. == $m' <<<"$live" >/dev/null; then
+    printf '%s' "$live"
+else
+    printf '%s\n' "$merged"
+fi
