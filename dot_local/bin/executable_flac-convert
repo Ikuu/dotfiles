@@ -1,41 +1,77 @@
 #!/bin/bash
 # Convert every .flac under the current folder to 320k AAC (.m4a), then delete the .flac.
-# The original is only deleted if decoding and encoding both succeed and the .m4a is as long
-# as the .flac says it should be. Anything else is kept and listed at the end.
+# Runs one track per CPU thread. Keeps tags and cover art; hi-res audio is resampled to
+# 44.1/48 kHz. The original is only deleted if decoding and encoding both succeed and the
+# .m4a is as long as the .flac says it should be. Anything else is kept and listed at the end.
+# Needs ffmpeg and fdkaac.
 set -uo pipefail
 
-duration() { ffprobe -v error -select_streams a:0 -show_entries stream=duration -of csv=p=0 "$1" </dev/null; }
+probe() { ffprobe -v error -select_streams "$2" -show_entries stream="$3" -of default=nw=1:nk=1 "$1" </dev/null 2>/dev/null; }
 
-convert() {
-    local src=$1 out="${1%.flac}.m4a" part="${1%.flac}.m4a.part" want got
-    if [[ -e $out ]]; then
-        echo "  $out already exists" >&2
-        return 1
-    fi
-    # -xerror + explode: stop on damaged audio instead of skipping over it
-    if ! ffmpeg -v error -xerror -err_detect explode -i "$src" -map 0:a:0 -f caf - </dev/null |
-            fdkaac -S -b320 - -o "$part"; then
-        rm -f "$part"
-        return 1
-    fi
-    want=$(duration "$src")
-    got=$(duration "$part")
-    if ! awk -v w="$want" -v g="$got" 'BEGIN { exit !(w + 0 > 0 && g >= w - 0.5) }'; then
-        echo "  length mismatch: flac ${want:-?}s, m4a ${got:-?}s" >&2
-        rm -f "$part"
-        return 1
-    fi
-    mv -n "$part" "$out" && [[ ! -e $part ]] && rm "$src"
+keep() {  # file, reason
+    printf 'KEPT  %s (%s)\n' "$1" "$2" >&2
+    printf '%s\0' "$1" >> "$FAILED"
 }
 
-failed=()
-while IFS= read -r -d '' f; do
-    echo "$f"
-    convert "$f" || failed+=("$f")
-done < <(find . -type f -name '*.flac' -print0)
+convert() {
+    set -o pipefail
+    local src=$1 out="${1%.*}.m4a" rate bits want got err filter=() cover=()
+    [[ -e $out ]] && { keep "$src" ".m4a already exists"; return; }
+    part="$out.$$.part" art="$TMP/$$.cover"  # global, for the trap
+    trap 'rm -f "$part" "$art"' EXIT
+    trap 'exit 130' INT TERM
 
-if ((${#failed[@]})); then
+    # AAC is encoded from 16-bit at up to 48 kHz here, so reduce anything above that properly
+    rate=$(probe "$src" a:0 sample_rate)
+    bits=$(probe "$src" a:0 bits_per_raw_sample)
+    if ((${rate:-0} > 48000)); then
+        ((rate % 44100 == 0)) && rate=44100 || rate=48000
+        filter=(-af "aresample=$rate:osf=s16:dither_method=triangular")
+    elif [[ $bits =~ ^[0-9]+$ ]] && ((bits > 16)); then
+        filter=(-af "aresample=osf=s16:dither_method=triangular")
+    fi
+
+    case $(probe "$src" v:0 codec_name) in
+        mjpeg | png)
+            ffmpeg -v error -y -i "$src" -map 0:v:0 -c copy -frames:v 1 -f image2pipe - </dev/null > "$art" 2>/dev/null
+            [[ -s $art ]] || { keep "$src" "couldn't read the cover art"; return; }
+            cover=(--tag-from-file "covr:$art") ;;
+    esac
+
+    # -xerror + explode: stop on damaged audio instead of skipping over it
+    if ! err=$( { ffmpeg -v error -xerror -err_detect explode -i "$src" -map 0:a:0 "${filter[@]}" -f caf - </dev/null |
+            fdkaac -S -b320 "${cover[@]}" - -o "$part"; } 2>&1 ); then
+        err=${err%%$'\n'*}
+        keep "$src" "${err:-conversion failed}"
+        return
+    fi
+    want=$(probe "$src" a:0 duration)
+    got=$(probe "$part" a:0 duration)
+    if ! awk -v w="$want" -v g="$got" 'BEGIN { exit !(w + 0 > 0 && g >= w - 0.5) }'; then
+        keep "$src" "length mismatch: flac ${want:-?}s, m4a ${got:-?}s"
+        return
+    fi
+    if mv -n "$part" "$out" && [[ ! -e $part ]]; then
+        rm "$src" && printf 'ok    %s\n' "$out"
+    else
+        keep "$src" "couldn't write $out"
+    fi
+}
+
+TMP=$(mktemp -d) || exit 1
+trap 'rm -rf "$TMP"' EXIT
+FAILED=$TMP/failed
+: > "$FAILED"
+export TMP FAILED
+export -f probe keep convert
+
+find . -type f -iname '*.flac' -print0 | xargs -0 -r -n 1 -P "$(nproc)" bash -c 'convert "$1"' _
+status=$?
+
+if [[ -s $FAILED ]]; then
+    mapfile -d '' -t failed < "$FAILED"
     echo "Kept ${#failed[@]} file(s) that did not convert cleanly:" >&2
     printf '  %s\n' "${failed[@]}" >&2
     exit 1
 fi
+exit "$status"
