@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Comic archive cover thumbnailer: comic-thumbnailer INPUT OUTPUT SIZE"""
-import io, re, subprocess, sys
+import io, re, subprocess, sys, zipfile
 from PIL import Image, ImageOps
 
 src, out, size = sys.argv[1], sys.argv[2], int(sys.argv[3])
@@ -12,15 +12,33 @@ def bsdtar(*args):
 def natural(name):
     return [(0, int(p), "") if p.isdigit() else (1, 0, p) for p in re.split(r"([0-9]+)", name.lower())]
 
-names = [n for n in bsdtar("-tf", src).decode("utf-8", "surrogateescape").splitlines()
-         if n.lower().endswith(EXTS) and "__MACOSX" not in n and not n.split("/")[-1].startswith(".")]
-if not names:
-    sys.exit("no images in archive")
-pages = sorted(names, key=natural)
-cover = next((n for n in pages if re.match(r"(cover|folder)\.", n.split("/")[-1].lower())), pages[0])
-# bsdtar treats the member name as a glob, so escape its special characters
-pattern = re.sub(r"([\\*?\[\]])", r"\\\1", cover)
-img = Image.open(io.BytesIO(bsdtar("-xOqf", src, "--", pattern)))
+def pick_cover(names):
+    names = [n for n in names
+             if n.lower().endswith(EXTS) and "__MACOSX" not in n and not n.split("/")[-1].startswith(".")]
+    if not names:
+        sys.exit("no images in archive")
+    pages = sorted(names, key=natural)
+    return next((n for n in pages if re.match(r"(cover|folder)\.", n.split("/")[-1].lower())), pages[0])
+
+def from_zip():
+    # Reads only the index at the end and the cover. bsdtar visits every page to list a zip,
+    # which takes seconds for a big comic on a network share.
+    with zipfile.ZipFile(src) as z:
+        return z.read(pick_cover(z.namelist()))
+
+def from_bsdtar():
+    cover = pick_cover(bsdtar("-tf", src).decode("utf-8", "surrogateescape").splitlines())
+    # bsdtar treats the member name as a glob, so escape its special characters
+    pattern = re.sub(r"([\\*?\[\]])", r"\\\1", cover)
+    return bsdtar("-xOqf", src, "--", pattern)
+
+with open(src, "rb") as f:
+    is_zip = f.read(4) == b"PK\x03\x04"  # by content: some .cbr files are really zips
+try:
+    data = from_zip() if is_zip else from_bsdtar()
+except (zipfile.BadZipFile, NotImplementedError, RuntimeError):  # damaged or unusual zip
+    data = from_bsdtar()
+img = Image.open(io.BytesIO(data))
 img = ImageOps.exif_transpose(img)
 img.thumbnail((size, size))
 img.convert("RGBA").save(out, "PNG")
