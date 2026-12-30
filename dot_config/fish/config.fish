@@ -17,3 +17,6 @@ if status is-interactive
     starship init fish | source
     zoxide init --cmd cd fish | source
 end
+
+# Radicle
+fish_add_path -g -a ~/.radicle/bin
