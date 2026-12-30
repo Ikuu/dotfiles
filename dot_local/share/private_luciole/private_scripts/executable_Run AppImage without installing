@@ -1,0 +1,34 @@
+#!/bin/bash
+# Luciole script: run the selected AppImage(s) directly, bypassing the
+# CachyOS package installer.
+
+notify() { notify-send -a Luciole -i application-x-executable "Run AppImage" "$1"; }
+
+run() {
+    local f=$1 name=${1##*/} log start=$SECONDS code
+    if ! chmod u+x -- "$f"; then
+        notify "Couldn't make $name executable."
+        return
+    fi
+    log=$(mktemp --tmpdir run-appimage.XXXXXX.log)
+    "$f" >"$log" 2>&1 </dev/null
+    code=$?
+    # Only report failures at startup, not odd exit codes after normal use.
+    if (( code != 0 && SECONDS - start < 10 )); then
+        notify "$name failed to start (exit code $code). Log: $log"
+    else
+        rm -f -- "$log"
+    fi
+}
+
+(( $# )) || { notify "Select an AppImage first."; exit 1; }
+
+for f in "$@"; do
+    f=$(realpath -- "$f")
+    if [[ -f $f && ${f,,} == *.appimage ]]; then
+        run "$f" &
+    else
+        notify "${f##*/} isn't an AppImage."
+    fi
+done
+wait

@@ -76,6 +76,7 @@ weather_location = "Your town"
 | [`.config/umbriel`](dot_config/umbriel) | Compositor config, split into `cfg/*.toml`, plus helper scripts and the border effect |
 | [`.local/state/noctalia`](dot_local/private_state/private_noctalia) | Noctalia's live settings |
 | [`.local/share/noctalia/plugins`](dot_local/share/noctalia/plugins) | `file-search` plugin (`/f` in the launcher) |
+| [`.local/share/luciole/scripts`](dot_local/share/private_luciole/private_scripts) | Luciole's right-click [scripts](#luciole) |
 | [`.config/fish`](dot_config/fish), [`starship.toml`](dot_config/starship.toml), [`fzf`](dot_config/fzf) | Shell and prompt |
 | [`.config/ghostty`](dot_config/ghostty) | Terminal |
 | [`.config/luciole`](dot_config/private_luciole), [`yazi`](dot_config/yazi) | File managers |
@@ -258,6 +259,9 @@ The default for folders, and the Open/Save dialog through
 - [`settings.toml`](dot_config/private_luciole/private_settings.toml) is written
   by the Settings window (`Ctrl+,`) and wins over `config.toml`. Run
   `chezmoi re-add` after changing something there.
+- Right-click → Scripts → [Run AppImage without installing](dot_local/share/private_luciole/private_scripts/executable_Run%20AppImage%20without%20installing)
+  makes an AppImage executable and runs it. Double-clicking one opens the
+  CachyOS package installer instead.
 - All options: [configuration reference](https://github.com/noctalia-dev/luciole/blob/main/docs/user/configuration.md).
 
 ### Login screen
