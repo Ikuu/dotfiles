@@ -47,7 +47,7 @@ sudo pacman -S --needed chezmoi \
   umbriel noctalia noctalia-greeter greetd greetd-tuigreet xdg-desktop-portal-umbriel polkit-kde-agent \
   ghostty fish cachyos-fish-config starship fzf zoxide fd bat chafa micro yazi lazygit btop fastfetch \
   waterfox-bin luciole gvfs-mtp kate mpv yt-dlp ffmpeg fdkaac satty grim slurp wl-clipboard libnotify \
-  jq python python-pillow tesseract tesseract-data-eng ddcutil fcitx5 fcitx5-chinese-addons \
+  jq python python-pillow tesseract tesseract-data-eng ddcutil fcitx5 fcitx5-chinese-addons noto-fonts-cjk \
   sunshine mangohud gamemode umu-launcher tailscale ocean-sound-theme
 ```
 
@@ -84,6 +84,7 @@ weather_location = "Your town"
 | [`.config/environment.d`](dot_config/environment.d), [`MangoHud`](dot_config/MangoHud) | Proton, HDR and shader cache settings, and the game overlay |
 | [`.config/sunshine`](dot_config/sunshine), [`systemd`](dot_config/systemd/user) | Game streaming |
 | [`.config/fcitx5`](dot_config/fcitx5), [`autostart`](dot_config/autostart) | Pinyin input, started by Umbriel |
+| [`anki.desktop`](dot_local/share/private_applications/anki.desktop) | Anki launcher that makes Pinyin work in card typing boxes |
 | [`.local/bin`](dot_local/bin) | [Scripts](#scripts) |
 | [`.claude`](private_dot_claude) | [Claude Code](#claude-code) hooks and theme |
 | [`system/`](system) | Files for `/etc` and the greeter, installed by [`.chezmoiscripts`](.chezmoiscripts) |
