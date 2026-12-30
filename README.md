@@ -46,7 +46,7 @@
 sudo pacman -S --needed chezmoi \
   umbriel noctalia noctalia-greeter greetd greetd-tuigreet xdg-desktop-portal-umbriel polkit-kde-agent \
   ghostty fish cachyos-fish-config starship fzf zoxide fd bat chafa micro yazi lazygit btop fastfetch \
-  waterfox-bin luciole kate mpv yt-dlp ffmpeg fdkaac satty grim slurp wl-clipboard libnotify \
+  waterfox-bin luciole gvfs-mtp kate mpv yt-dlp ffmpeg fdkaac satty grim slurp wl-clipboard libnotify \
   jq python python-pillow tesseract tesseract-data-eng ddcutil fcitx5 fcitx5-chinese-addons \
   sunshine mangohud gamemode umu-launcher tailscale ocean-sound-theme
 ```
@@ -259,6 +259,9 @@ The default for folders, and the Open/Save dialog through
 - [`settings.toml`](dot_config/private_luciole/private_settings.toml) is written
   by the Settings window (`Ctrl+,`) and wins over `config.toml`. Run
   `chezmoi re-add` after changing something there.
+- Android devices only show in the sidebar with `gvfs-mtp` installed. Restart
+  Luciole after adding it. If a device won't mount, KDE is probably holding it:
+  close Dolphin, run `kquitapp6 kiod6`, then replug the device.
 - Right-click → Scripts → [Run AppImage without installing](dot_local/share/private_luciole/private_scripts/executable_Run%20AppImage%20without%20installing)
   makes an AppImage executable and runs it. Double-clicking one opens the
   CachyOS package installer instead.
