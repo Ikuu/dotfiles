@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Show the English and pinyin for highlighted Chinese in a notification (Azure Translator).
+Passages too long for a notification open in a small floating window (Escape closes it).
+
+Bound to Mod+Alt+Z in ~/.config/umbriel/cfg/keybinds.toml, next to speak-selection's Mod+Z keys.
+Short words also get a few dictionary meanings. Highlighted English goes the other way, into Chinese.
+Machine translation, for reading only: cards are still checked and written by hand.
+
+The key lives in ~/.config/mandarin-tts/translator.json (not in chezmoi: the dotfiles repo is public).
+Free tier (F0). Results are cached in ~/.cache/translate-selection, so repeats cost nothing.
+`translate-selection TEXT` translates TEXT instead of the selection; `--print` writes to the terminal.
+"""
+import hashlib, html, json, os, re, subprocess, sys, urllib.error, urllib.request
+from pathlib import Path
+
+CONFIG = Path("~/.config/mandarin-tts/translator.json").expanduser()
+CACHE = Path("~/.cache/translate-selection").expanduser()
+IDFILE = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "translate-selection.id"
+API = "https://api.cognitive.microsofttranslator.com"
+MAX_CHARS = 1000        # guard against accidentally sending a whole page
+NOTIFY_CHARS = 90       # Noctalia cuts each paragraph after 3 lines (about 100 characters)
+WORD_CHARS = 4          # up to this many characters: also look it up in the dictionary
+HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+
+
+def notify(title, body="", ms=5000):
+    """Show a notification, replacing the previous translation if it is still up."""
+    cmd = ["notify-send", "-p", "-a", "Translate", "-i", "accessories-dictionary", "-t", str(ms)]
+    try:
+        cmd += ["-r", str(int(IDFILE.read_text()))]
+    except (FileNotFoundError, ValueError):
+        pass
+    out = subprocess.run(cmd + ["--", title, html.escape(body, quote=False)], capture_output=True, text=True).stdout
+    IDFILE.write_text(out.strip())
+
+
+def window(title, body):
+    """Floating window with the whole text, for passages a notification would cut short."""
+    path = CACHE / "window.txt"
+    path.write_text("\n\n".join([title, *body.split("\n")]) + "\n")
+    subprocess.run(["umbriel", "msg", "spawn-floating", "zenity", "--text-info", "--title=Translate",
+                    f"--filename={path}", "--width=720", "--height=480"])
+
+
+def call(path, text):
+    cfg = json.loads(CONFIG.read_text())
+    req = urllib.request.Request(f"{API}/{path}", data=json.dumps([{"Text": text}]).encode(), headers={
+        "Ocp-Apim-Subscription-Key": cfg["key"],
+        "Ocp-Apim-Subscription-Region": cfg["region"],
+        "Content-Type": "application/json",
+    })
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.load(r)[0]
+
+
+def meanings(word, first):
+    """Other common dictionary meanings of a short word, without repeating the main one."""
+    try:
+        found = call("dictionary/lookup?api-version=3.0&from=zh-Hans&to=en", word)["translations"]
+    except (urllib.error.URLError, KeyError, TimeoutError):
+        return []           # an extra: the translation is still worth showing
+    out = []
+    for t in found:
+        m = t["displayTarget"].lower()
+        if m != first.lower().strip(".") and m not in out:
+            out.append(m)
+    return out[:5]
+
+
+def translate(text):
+    """(title, body) for the notification."""
+    if HAN.search(text):
+        english = call("translate?api-version=3.0&from=zh-Hans&to=en", text)["translations"][0]["text"]
+        pinyin = call("transliterate?api-version=3.0&language=zh-Hans&fromScript=Hans&toScript=Latn", text)["text"]
+        lines = [pinyin, english]
+        if len(text) <= WORD_CHARS and (also := meanings(text, english)):
+            lines.append("Also: " + ", ".join(also))
+        return text, "\n".join(lines)
+    t = call("translate?api-version=3.0&from=en&to=zh-Hans&toScript=Latn", text)["translations"][0]
+    return t["text"], "\n".join([t.get("transliteration", {}).get("text", ""), text]).strip()
+
+
+def cached(text):
+    path = CACHE / (hashlib.sha1(text.encode()).hexdigest()[:20] + ".json")
+    try:
+        return json.loads(path.read_text())
+    except (FileNotFoundError, ValueError):
+        pass
+    result = translate(text)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, ensure_ascii=False))
+    return result
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--print"]
+    text = " ".join(args) or subprocess.run(["wl-paste", "--primary", "--no-newline"],
+                                            capture_output=True, text=True).stdout
+    text = " ".join(text.split())
+    if not text:
+        notify("Nothing selected", "Highlight some text first.")
+        return
+    if len(text) > MAX_CHARS:
+        notify("Selection too long", f"{len(text)} characters (limit {MAX_CHARS}).")
+        return
+    try:
+        title, body = cached(text)
+    except urllib.error.HTTPError as e:
+        hint = {401: " (key problem?)", 403: " (monthly free limit used up?)", 429: " (too many at once, try again)"}
+        notify("Translation failed", f"HTTP {e.code}{hint.get(e.code, '')}")
+        return 1
+    except Exception as e:
+        notify("Translation failed", str(e)[:200])
+        return 1
+    if "--print" in sys.argv:
+        print(title, body, sep="\n")
+    elif max(map(len, body.split("\n"))) > NOTIFY_CHARS:
+        window(title, body)
+    else:
+        notify(title, body, ms=min(30000, 10000 + 100 * len(text)))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
