@@ -25,6 +25,11 @@ match.app_id     = "^com\\.gabm\\.satty$"  # Screenshot annotator (Noctalia pipe
 default_floating = true
 
 [[window_rule]]
+match.app_id             = "^org\\.kde\\.kcalc$"  # Calculator (Mod+C)
+default_floating         = true
+default_floating_size_px = { width = 480, height = 640 }
+
+[[window_rule]]
 match.title      = "^(Picture-in-Picture|Picture in picture)$"
 default_floating = true
 default_maximize = false

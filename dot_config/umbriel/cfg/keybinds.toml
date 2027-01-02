@@ -14,6 +14,7 @@
 "Mod+B"           = { action = "spawn waterfox",        repeat = false }
 "Mod+E"           = { action = "spawn luciole",         repeat = false }
 "Mod+X"           = { action = "spawn kate",            repeat = false }
+"Mod+C"           = { action = "spawn kcalc",           repeat = false }
 "Mod+Ctrl+Escape" = { action = "spawn-floating ghostty -e btop", repeat = false }
 "Mod+grave"       = { action = "scratchpad-toggle terminal", repeat = false }  # Drop-down terminal
 
